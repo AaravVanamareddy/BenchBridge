@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#132720">
+<title>BenchBridge · Rotation room</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<header><div class="top"><a class="brand" href="./"><span class="ball" aria-hidden="true"></span>BenchBridge</a><span class="navtitle">Rotation room</span><button class="method" id="method">How it works</button></div></header>
+<main><div class="intro"><div><h1>Rotation room</h1><p>Choose the fifth player for the next minute on court.</p></div><div class="selectors"><label>Team<select id="team" disabled></select></label><label>Model<select id="mode"><option value="replay">Historical replay</option><option value="plan">Rotation planning</option></select></label></div></div>
+<p id="notice" role="status">Loading the Toronto replay…</p>
+<div id="room" hidden>
+<section class="scoreboard" aria-label="Game state"><div class="court" aria-hidden="true"><i></i><b></b><em></em></div>
+<div class="score-team"><div class="eyebrow" id="origin"></div><h2 id="club"></h2><span id="venue-info"></span></div>
+<div class="score-stat"><span>Quarter</span><strong id="disp-q"></strong></div><div class="score-stat"><span>Time left</span><strong id="disp-time"></strong></div><div class="score-stat"><span>Team margin</span><strong id="disp-lead"></strong></div></section>
+<div class="grid">
+<section class="panel inputs"><div class="heading"><h2>Game situation</h2><button id="reset" class="text">Reset</button></div>
+<div class="presets" aria-label="Fourth-quarter presets"><button data-lead="6">Protect lead</button><button data-lead="0">Tied game</button><button data-lead="-6">Chase lead</button></div>
+<div class="fields"><label>Quarter<select id="period"><option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option></select></label><label>Clock<input id="clock" placeholder="4:00" maxlength="5"></label><label>Margin<input id="margin" type="number" step="1"></label></div>
+<div class="lineup-head"><h2>Lineup</h2><button id="edit" class="text">Edit players</button></div>
+<div class="out-row"><span class="out-icon" aria-hidden="true">−</span><div><small>Starter coming out</small><strong id="rest"></strong></div></div>
+<h3>Staying on court</h3><ul class="chips" id="four"></ul>
+<h3>Available reserves</h3><ul class="chips bench" id="bench"></ul>
+<details><summary>Opponent, venue &amp; pace</summary><ul class="chips" id="opps"></ul><p id="pace-info"></p></details>
+</section>
+<section class="panel decision" aria-live="polite"><div class="heading"><h2>Reserve decision</h2><span class="horizon">1-minute horizon</span></div><div id="output"></div></section>
+</div><footer><span>BenchBridge · USC MSBA sports analytics</span><span id="cutoff"></span></footer></div></main>
+<dialog id="editor"><form id="edit-form"><div class="heading"><h2>Edit rotation</h2><button type="button" class="close" data-close="editor" aria-label="Close">×</button></div><p>Enter the players available for this decision.</p>
+<label>Starter coming out<input id="e-rest" list="own-names" required></label><fieldset><legend>Four teammates staying in</legend><div id="e-four" class="name-grid"></div></fieldset><fieldset><legend>Five opponents</legend><div id="e-opps" class="name-grid"></div></fieldset><fieldset><legend>Available reserves</legend><div id="e-bench"></div><button id="add" class="text" type="button">+ Add reserve</button></fieldset>
+<div class="fields"><label>Venue<select id="e-venue"><option value="home">Home</option><option value="away">Away</option></select></label><label>Pace per 48<input id="e-pace" type="number" step="any" min="0.01" required></label></div><p id="edit-error" role="alert"></p><button class="primary">Apply lineup</button><datalist id="own-names"></datalist><datalist id="all-names"></datalist></form></dialog>
+<dialog id="about"><div class="heading"><h2>How BenchBridge works</h2><button class="close" data-close="about" aria-label="Close">×</button></div><h3>The question</h3><p>Once a starter is coming out, which available reserve has the estimated edge alongside the four remaining teammates?</p><h3>One-minute replacement advantage</h3><p>We estimate the next minute’s scoring margin for each lineup, then translate it into win probability using score and time. The gap is in percentage points (pp). The model assumes the five stay together for the full minute.</p><h3>Reading the result</h3><p>A shortlist keeps reserves whose estimated differences could reflect sampling uncertainty. A named preference must clear a comparison across every available option. The displayed top-two interval uses 500 game-level bootstrap refits. Opponent and teammate history influence the estimated size of the gap. For a fixed pair, the fitted model preserves their order.</p><h3>Validation</h3><p>In 7,918 held-out substitution decisions across 30 teams, the model narrowed the options 1,523 times and selected a single reserve 214 times. Its scoring improvement at those stoppages was small and uncertain. The outcome for a reserve who stayed on the bench is unobserved.</p><p>Replays use a model trained before the 2025–26 season. Planning includes that season. Confirm game-day availability when editing a lineup.</p></dialog>
+<script type="module" src="./app.mjs"></script></body></html>
