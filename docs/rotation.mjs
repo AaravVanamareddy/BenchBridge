@@ -7,6 +7,38 @@ function quantile(values, fraction) {
   const pos = (ordered.length-1)*fraction, i = Math.floor(pos);
   return ordered[i] + (pos-i)*((ordered[i+1] ?? ordered[i])-ordered[i]);
 }
+function winCurve(m, secondsAfter) {
+  const minutes = secondsAfter / 60;
+  const [a, b, c] = m.win_coefficients;
+  const slope = (a + c / (1 + minutes / 5)) / Math.sqrt(minutes + .45);
+  const offset = m.win_intercept + b * Math.sqrt(minutes / 48);
+  return homeMargin => {
+    let total = 0;
+    for (const error of m.residuals) total += 1 / (1 + Math.exp(-slope * (homeMargin + error) - offset));
+    return total / m.residuals.length;
+  };
+}
+
+export function teamWinPercent(model, request, netPoints) {
+  if (netPoints === null) return null;
+  const home = request.venue === "home";
+  const margin = request.lead + netPoints;
+  const win = winCurve(model, (4 - request.period) * 720 + request.clock - 60);
+  const pHome = win(home ? margin : -margin);
+  return 100 * (home ? pHome : 1 - pHome);
+}
+
+export function coachCall(result) {
+  const known = result.ranked_options.filter(row => row.expected_team_net_points !== null);
+  if (result.status === "only_available_option") return {label:"Only available reserve", name:result.ranked_options[0].player, note:"The bench list contains one player."};
+  if (!known.length) return {label:"No player estimate", name:null, note:"The listed reserves have no recorded minutes in this model."};
+  if (known.length === 1) return {label:"Only modeled reserve", name:known[0].player, note:"The other reserves have no player estimate, so a comparison is unavailable."};
+  if (known[0].expected_team_net_points === known[1].expected_team_net_points || result.top_two_gap_pp === 0) return {label:"Even projection", name:null, note:"The leading reserves have the same projected win chance."};
+  if (result.recommendation) return {label:"Recommended substitution", name:result.recommendation, note:"This player leads the available bench options after accounting for model uncertainty."};
+  if (result.status === "limited_history") return {label:"Model lean · Limited history", name:known[0].player, note:"Highest projection among modeled reserves. At least one option has limited history."};
+  return {label:"Model lean · Close call", name:known[0].player, note:"This player has the highest estimate. The difference is small enough that another choice could be just as effective."};
+}
+
 export function compare(m, r) {
   const {team, venue, period, clock, lead, teammates, opponent_five, reserves} = r;
   const pace = r.pace ?? m.default_pace;
@@ -24,13 +56,7 @@ export function compare(m, r) {
   const own=teammates.map(col).filter(i=>i!==null), opp=opponent_five.map(col).filter(i=>i!==null);
   const common=b=>sum(factors.map((v,i)=>v*b[i]))+sign*(sum(own.map(i=>b[i]))-sum(opp.map(i=>b[i])));
   const base=common(m.parameters);
-  const minutes=(seconds-60)/60, [a,b,c]=m.win_coefficients;
-  const slope=(a+c/(1+minutes/5))/Math.sqrt(minutes+.45), offset=m.win_intercept+b*Math.sqrt(minutes/48);
-  function win(homeMargin) {
-    let total=0;
-    for (const e of m.residuals) total+=1/(1+Math.exp(-slope*(homeMargin+e)-offset));
-    return total/m.residuals.length;
-  }
+  const win = winCurve(m, seconds - 60);
   const rows=reserves.map(player=>{
     const i=col(player), id=person(player);
     const [training_minutes,training_games]=m.history[id]??[0,0];

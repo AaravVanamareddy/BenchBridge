@@ -1,4 +1,4 @@
-import {compare} from "./rotation.mjs";
+import {compare, coachCall, teamWinPercent} from "./rotation.mjs";
 
 const $=id=>document.getElementById(id);
 const text=(id,value)=>{$(id).textContent=value;};
@@ -10,88 +10,113 @@ function el(tag,value,cls) {
 }
 const clubs={ATL:"Atlanta",BOS:"Boston",BKN:"Brooklyn",CHA:"Charlotte",CHI:"Chicago",CLE:"Cleveland",DAL:"Dallas",DEN:"Denver",DET:"Detroit",GSW:"Golden State",HOU:"Houston",IND:"Indiana",LAC:"LA Clippers",LAL:"LA Lakers",MEM:"Memphis",MIA:"Miami",MIL:"Milwaukee",MIN:"Minnesota",NOP:"New Orleans",NYK:"New York",OKC:"Oklahoma City",ORL:"Orlando",PHI:"Philadelphia",PHX:"Phoenix",POR:"Portland",SAC:"Sacramento",SAS:"San Antonio",TOR:"Toronto",UTA:"Utah",WAS:"Washington"};
 const time=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
-const pp=n=>Number(n.toFixed(2)).toFixed(2);
-let cases,model,request,anchor,ticket=0,modified=false;
-const cache=new Map();
+const pp = n => Math.abs(n) > 0 && Math.abs(n) < .005 ? "<0.01" : n.toFixed(2);
+let cases, model, request, anchor, ticket = 0, modified = false;
+const cache = new Map();
+for (let value = -5; value <= 5; value++) {
+  const label = value === 0 ? "Tied" : (value > 0 ? "Up " : "Down ") + Math.abs(value);
+  $("margin").add(new Option(label, String(value)));
+}
 async function asset(name) {
-  const response=await fetch("./data/"+name+".json");
-  if(!response.ok) throw Error("Could not load "+name+". Reload to retry.");
+  const response = await fetch("./data/" + name + ".json");
+  if (!response.ok) throw Error("Could not load the scenario. Reload the page to retry.");
   return response.json();
 }
-async function start() {
-  const version=++ticket;
-  $("room").hidden=true;
-  text("notice","Loading rotation…");
+function inScope(r) {
+  return r.period === 4 && Number.isInteger(r.clock) && r.clock > 60 && r.clock <= 360 && Math.abs(r.lead) <= 5;
+}
+async function start(preserveLineup = false) {
+  const version = ++ticket;
+  $("room").hidden = true;
+  text("notice","Loading timeout…");
   try {
-    cases??=await asset("cases");
-    if(!$("team").options.length) {
-      for(const key of Object.keys(cases).sort((a,b)=>clubs[a].localeCompare(clubs[b]))) $("team").add(new Option(clubs[key]+" · "+key,key));
-      $("team").value="TOR"; $("team").disabled=false;
+    cases ??= await asset("cases");
+    if (!$("team").options.length) {
+      for (const key of Object.keys(cases).sort((a,b)=>clubs[a].localeCompare(clubs[b]))) {
+        $("team").add(new Option(clubs[key], key));
+      }
+      $("team").value = "TOR";
+      $("team").disabled = false;
     }
-    const mode=$("mode").value;
-    const filename=mode==="replay"?"model_through_2025":"model_through_2026";
-    if(!cache.has(filename)) cache.set(filename,asset(filename).catch(err=>{cache.delete(filename);throw err;}));
-    const loaded=await cache.get(filename);
-    if(version!==ticket) return;
-    model=loaded;anchor=cases[$("team").value];request=structuredClone(anchor.request);
-    if(mode==="plan") delete request.as_of;
-    modified=false;
-    $("period").value=String(request.period);$("clock").value=time(request.clock);$("margin").value=request.lead;
-    $("room").hidden=false;text("notice","");draw();
-  } catch(err){if(version===ticket) text("notice",err.message);}
+    const replay = $("mode").value === "replay";
+    const file = replay ? "model_through_2025" : "model_through_2026";
+    if (!cache.has(file)) cache.set(file, asset(file).catch(err=>{cache.delete(file); throw err;}));
+    const loaded = await cache.get(file);
+    if (version !== ticket) return;
+    model = loaded;
+    anchor = cases[$("team").value];
+    if (!preserveLineup || !request) {
+      request = structuredClone(anchor.request);
+      modified = !inScope(request);
+      if (modified) Object.assign(request, {period:4, clock:240, lead:0});
+      $("clock").value = time(request.clock);
+      $("margin").value = String(request.lead);
+    }
+    if (replay) request.as_of = anchor.request.as_of;
+    else delete request.as_of;
+    $("room").hidden = false;
+    text("notice","");
+    draw();
+  } catch (err) { if (version === ticket) text("notice",err.message); }
 }
-function chips(id,names) { $(id).replaceChildren(...names.map(n=>el("li",n))); }
 function draw() {
-  const r=request;
-  text("origin",$("mode").value==="plan"?"Planning scenario":(modified?"Adjusted replay":"Historical replay")+" · "+anchor.request.as_of);
-  text("club",clubs[r.team]||r.team);text("venue-info",(r.venue==="home"?"Home":"Away")+(modified||$("mode").value==="plan"?"":" vs. "+anchor.opponent));
-  text("disp-q","Q"+r.period);text("disp-time",Number.isFinite(r.clock)?time(r.clock):"—");text("disp-lead",Number.isFinite(r.lead)?(r.lead>0?"+":"")+r.lead:"—");
-  text("rest",r.starter_resting);chips("four",r.teammates);chips("bench",r.reserves);chips("opps",r.opponent_five);
-  text("pace-info",(r.venue==="home"?"Home":"Away")+" · "+r.pace+" possessions per team per 48 minutes");
-  text("cutoff","Model trained through "+model.trained_through);
-  for(const b of document.querySelectorAll("[data-lead]")) b.setAttribute("aria-pressed",String(r.period===4 && r.clock===240 && r.lead===Number(b.dataset.lead)));
-  const out=$("output");out.replaceChildren();
-  try { show(compare(model,r),out); }
-  catch(err){out.append(el("p",err.message,"alert"));}
-}
-function show(result,out) {
-  const {ranked_options:rows,top_two_gap_pp:gap,top_two_interval_95_pp:ci,recommendation,shortlist}=result;
-  const card=el("div",undefined,"result"+(recommendation?"":" neutral"));
-  const titles={model_preference:recommendation,no_clear_preference:shortlist.length+" viable options",limited_history:"Limited player history",only_available_option:rows[0].player,league_validation_inconclusive:"No clear preference"};
-  const labels={model_preference:"Recommended reserve",no_clear_preference:"Keep on the shortlist",limited_history:"Decision confidence",only_available_option:"Only available reserve",league_validation_inconclusive:"Decision confidence"};
-  const desc={model_preference:"Clears the uncertainty threshold against the available alternatives.",no_clear_preference:"The estimated differences among shortlisted players are too small to separate reliably.",limited_history:"At least one reserve has too little recorded playing time for a full-bench recommendation.",only_available_option:"Only one player is listed as available for this rotation.",league_validation_inconclusive:"League validation does not support a named choice."};
-  card.append(el("span",labels[result.status],"guide"),el("h3",titles[result.status]),el("p",desc[result.status]));out.append(card);
-  if(ci && gap!==null){
-    const group=el("div",undefined,"gap");
-    group.append(el("span","Estimated win-probability edge"),el("strong","+"+pp(gap)+" pp"));out.append(group);
-    out.append(el("p",rows[0].player+" over "+rows[1].player+" after one minute.","note"));
-    const band=el("div",undefined,"interval");band.setAttribute("aria-hidden","true");
-    const min=Math.min(0,ci[0],gap),max=Math.max(0,ci[1],gap),pad=Math.max(.015,(max-min)*.12);
-    const pos=x=>(x-min+pad)/(max-min+2*pad)*100;
-    const zero=el("i"),bar=el("b"),point=el("em");zero.style.left=pos(0)+"%";bar.style.left=pos(ci[0])+"%";bar.style.width=(pos(ci[1])-pos(ci[0]))+"%";point.style.left=pos(gap)+"%";band.append(zero,bar,point);
-    out.append(band,el("p","95% model interval: "+pp(ci[0])+" to "+pp(ci[1])+" pp. Vertical mark = zero edge.","note"));
+  const r = request;
+  text("origin", $("mode").value === "plan" ? "Planning scenario · "+clubs[r.team] :
+    (modified ? "Hypothetical · Based on " : "Game replay · ")+clubs[r.team]+" vs. "+anchor.opponent+" · "+anchor.request.as_of);
+  text("rest",r.starter_resting);
+  text("bench",r.reserves.join("  /  "));
+  text("cutoff","Uses eligible minutes from games through "+model.trained_through+".");
+  const out = $("output"), detail = $("explanation");
+  out.replaceChildren();
+  detail.replaceChildren();
+  if (!inScope(r)) {
+    out.append(el("h2","Check the clock"),el("p","Enter a fourth-quarter time from 1:01 to 6:00 so the comparison covers a full minute."));
+    detail.append(el("p","A valid timeout is needed for the comparison."));
+    return;
   }
-  out.append(el("h3","Compare reserves"));
-  const table=el("table"),head=table.createTHead().insertRow(),body=table.createTBody();
-  for(const label of ["Reserve","Gap behind first¹","Training games"])head.append(el("th",label));
-  for(const row of rows){
-    const tr=body.insertRow();
-    for(const v of [row.player,row.gap_behind_first_pp===null?"—":pp(row.gap_behind_first_pp)+" pp",row.training_games]) tr.insertCell().textContent=v;
-  }
-  const box=el("div",undefined,"tablebox");box.append(table);out.append(box);
-  out.append(el("p","¹ Relative to the highest modeled option. A missing estimate means the player has no training history.","note"));
-  if(!recommendation && rows.length>1) out.append(el("p","Shortlist: "+shortlist.join(", ")+".","short"));
-  if(result.unmodeled_on_court.length) out.append(el("p","Pooled estimates used for "+result.unmodeled_on_court.join(", ")+".","note"));
+  try {
+    const result = compare(model,r);
+    const call = coachCall(result);
+    const rows = result.ranked_options;
+    const known = rows.filter(row=>row.expected_team_net_points !== null);
+    out.append(el("span",call.label,"eyebrow"),el("h2",call.name || "No unique pick"),el("p",call.note,"call-note"));
+    if (known.length >= 2) {
+      const edge = el("div",undefined,"edge");
+      edge.append(el("strong",pp(result.top_two_gap_pp)+" pp"),el("span","estimated win chance over "+known[1].player));
+      out.append(edge);
+      const title = el("h3","What changes if we send in someone else?");
+      detail.append(title,el("p","We keep the same nine other players and project one minute with each reserve. The last column is the estimated chance of winning the game from the projected scores."));
+      const table = el("table"), header = table.createTHead().insertRow();
+      for (const label of ["Reserve","Net points in next minute","Win chance"]) header.append(el("th",label));
+      const body = table.createTBody();
+      for (const row of rows) {
+        const tr = body.insertRow(), net = row.expected_team_net_points;
+        const pct = teamWinPercent(model,r,net);
+        for (const v of [row.player,net === null ? "—" : (net > 0 ? "+" : "")+net.toFixed(2),pct === null ? "—" : pct.toFixed(2)+"%"]) tr.insertCell().textContent=v;
+      }
+      detail.append(table);
+      const p1=teamWinPercent(model,r,known[0].expected_team_net_points);
+      const p2=teamWinPercent(model,r,known[1].expected_team_net_points);
+      detail.append(el("p","Using unrounded estimates, "+p1.toFixed(2)+"% minus "+p2.toFixed(2)+"% gives an edge of "+pp(result.top_two_gap_pp)+" percentage points."));
+      const [lo,hi]=result.top_two_interval_95_pp;
+      detail.append(el("p","95% model interval for that edge: "+lo.toFixed(2)+" to "+hi.toFixed(2)+" percentage points.","fine"));
+    } else detail.append(el("p",call.note));
+    detail.append(el("p","Four staying in: "+r.teammates.join(", ")+". Opponents: "+r.opponent_five.join(", ")+".","fine"));
+    if (result.unmodeled_on_court.length) detail.append(el("p","League-average adjustment used for "+result.unmodeled_on_court.join(", ")+".","fine"));
+  } catch (err) { out.append(el("p",err.message,"alert")); }
 }
 function update() {
-  modified=true;request.period=Number($("period").value);
-  const m=$("clock").value.trim().match(/^(\d{1,2}):([0-5]\d)$/);
-  request.clock=m?Number(m[1])*60+Number(m[2]):NaN;
-  request.lead=$("margin").value===""?NaN:Number($("margin").value);draw();
+  modified = true;
+  const m = $("clock").value.trim().match(/^(\d{1,2}):([0-5]\d)$/);
+  request.clock = m ? Number(m[1])*60+Number(m[2]) : NaN;
+  request.lead = Number($("margin").value);
+  draw();
 }
-$("team").onchange=start;$("mode").onchange=start;$("reset").onclick=start;
-for(const id of ["period","clock","margin"]) $(id).addEventListener("input",update);
-for(const btn of document.querySelectorAll("[data-lead]"))btn.onclick=()=>{$("period").value="4";$("clock").value="4:00";$("margin").value=btn.dataset.lead;update();};
+$("team").onchange = ()=>start();
+$("mode").onchange = ()=>start(true);
+$("reset").onclick = ()=>start();
+$("clock").oninput = update;
+$("margin").onchange = update;
 $("method").onclick=()=>$("about").showModal();
 for(const btn of document.querySelectorAll("[data-close]")) btn.onclick=()=>$(btn.dataset.close).close();
 function addName(parent,value,list,label,removable=false) {
