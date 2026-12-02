@@ -46,6 +46,12 @@ The reported pair interval takes the central 95% of 500 whole-game refits of the
 
 ## On-demand decisions
 
+### Recency sensitivity check
+
+Run `python -m benchbridge.recency` after minute extraction. Holding the one-minute target, lineup features and win curve fixed, we compared exponential game-date weights with half-lives of 90, 180, 365 and 730 days. We normalized weights to mean one and tried ridge penalties of 100, 500, 2000 and 8000 for each. Training through 2023–24 and selecting by overall 2024–25 RMSE favored 730 days and penalty 2000. Both the challenger and the deployed equal-weight model were then refit through 2024–25.
+
+Across 31,143 stable 2025–26 minutes the RMSE was 2.58110 for the deployed model and 2.58090 for the challenger. Among 877 fourth-quarter minutes starting within five points with 1:01–6:00 remaining, it was 2.36170 and 2.36384 respectively. In the target subset the challenger's mean squared error reduction was −0.01010 (95% whole-game bootstrap interval −0.02275 to +0.00181). We retained equal weighting. This follow-up reuses the prior chronological evaluation season. It measures scoring accuracy for observed lineups; the outcome under a different substitution is unobserved.
+
 The field of candidates comes from the coach. The historical six-pair export uses additional exact-lineup support requirements for case selection. A custom query can use any of the 30 teams and any eligible names, including after a trade. The four teammates, opposing five, outgoing starter and reserves must be distinct. The query assumes the coach has already decided to rest the starter. Inputs can use any second on the clock within the supported one-minute horizon. The model makes no estimate of fatigue, future foul risk or the value of keeping the starter on the court.
 
 The frozen replay model uses scoring data from 2020–21 through 2024–25. A separate planning snapshot refits the same specification and penalty through 2025–26, including that season's rookies where data exists. Each win curve uses all available regular seasons through its respective cutoff. The scoring-noise distribution remains fixed from validation. The replay snapshot reproduces the original historical pair estimates. Validation statistics refer to that frozen model. Prospective performance of the updated snapshot requires later games.
