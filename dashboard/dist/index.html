@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#152824">
-<title>BenchBridge · Timeout call</title><link rel="stylesheet" href="./style.css"></head><body>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#101215">
+<title>BenchBridge · Timeout call</title><link rel="stylesheet" href="./style.css?v=courtside"></head><body>
 <header><div class="top"><a class="brand" href="./"><span class="ball" aria-hidden="true"></span>BenchBridge</a><button id="method">Metric guide</button></div></header>
 <main><div class="intro"><h1>Timeout call</h1><p>A starter is coming out. Who takes the next minute?</p></div>
 <p id="notice" role="status">Loading the Toronto timeout…</p>
@@ -24,7 +24,7 @@
 <label>Starter coming out<input id="e-rest" list="own-names" required></label><fieldset><legend>Four teammates staying in</legend><div id="e-four" class="name-grid"></div></fieldset><fieldset><legend>Five opponents</legend><div id="e-opps" class="name-grid"></div></fieldset><fieldset><legend>Available reserves</legend><div id="e-bench"></div><button id="add" class="text" type="button">+ Add reserve</button></fieldset>
 <div class="fields"><label>Venue<select id="e-venue"><option value="home">Home</option><option value="away">Away</option></select></label><label>Pace per 48<input id="e-pace" type="number" step="any" min="0.01" required></label></div><p id="edit-error" role="alert"></p><button class="primary">Apply lineup</button><datalist id="own-names"></datalist><datalist id="all-names"></datalist></form></dialog>
 <dialog id="about"><div class="heading"><h2>The metric</h2><button class="close" data-close="about" aria-label="Close">×</button></div>
-<h3>What do we calculate?</h3><p>We estimate your team’s chance of ultimately winning with each reserve playing the next minute. Subtract the runner-up’s win chance from the leader?s. The difference is the <strong>one-minute replacement advantage</strong>, in percentage points.</p>
+<h3>What do we calculate?</h3><p>We estimate your team’s chance of ultimately winning with each reserve playing the next minute. Subtract the runner-up’s win chance from the leader's. The difference is the <strong>one-minute replacement advantage</strong>, in percentage points.</p>
 <h3>Where do the win chances come from?</h3><p>Historical minutes with stable lineups tell us how the scoring margin tends to move. For the same four teammates and five opponents, we change the reserve, project possible scores one minute later, and average the win chances at those scores and that clock.</p>
 <h3>How do I read the pick?</h3><p>Top projected reserve names the player with the highest estimated win chance. Recommended substitution means the lead also clears the model’s uncertainty check across the available options. With a fixed pair, score and time change the size of the edge; the fitted model preserves their order.</p>
 <p>In the held-out season, 205 eligible late, close substitutions produced two clear preferences. Improvement over the score, time and pace baseline was uncertain in that subset. The data records only the lineup that played.</p>
