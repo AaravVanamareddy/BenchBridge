@@ -79,7 +79,8 @@ function draw() {
     const call = coachCall(result);
     const rows = result.ranked_options;
     const known = rows.filter(row=>row.expected_team_net_points !== null);
-    out.append(el("span",call.label,"eyebrow"),el("h2",call.name || "No unique pick"),el("p",call.note,"call-note"));
+    out.append(el("span",call.label,"eyebrow"),el("h2",call.name || "No unique pick"));
+    if (call.note) out.append(el("p",call.note,"call-note"));
     if (known.length >= 2) {
       const edge = el("div",undefined,"edge");
       edge.append(el("strong",pp(result.top_two_gap_pp)+" pp"),el("span","estimated win chance over "+known[1].player));

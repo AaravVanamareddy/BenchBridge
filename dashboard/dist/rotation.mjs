@@ -34,9 +34,9 @@ export function coachCall(result) {
   if (!known.length) return {label:"No player estimate", name:null, note:"The listed reserves have no recorded minutes in this model."};
   if (known.length === 1) return {label:"Only modeled reserve", name:known[0].player, note:"The other reserves have no player estimate, so a comparison is unavailable."};
   if (known[0].expected_team_net_points === known[1].expected_team_net_points || result.top_two_gap_pp === 0) return {label:"Even projection", name:null, note:"The leading reserves have the same projected win chance."};
-  if (result.recommendation) return {label:"Recommended substitution", name:result.recommendation, note:"This player leads the available bench options after accounting for model uncertainty."};
+  if (result.recommendation) return {label:"Recommended substitution", name:result.recommendation};
   if (result.status === "limited_history") return {label:"Model lean · Limited history", name:known[0].player, note:"Highest projection among modeled reserves. At least one option has limited history."};
-  return {label:"Model lean · Close call", name:known[0].player, note:"This player has the highest estimate. The difference is small enough that another choice could be just as effective."};
+  return {label:"Top projected reserve", name:known[0].player};
 }
 
 export function compare(m, r) {
