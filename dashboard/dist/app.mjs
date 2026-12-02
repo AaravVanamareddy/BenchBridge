@@ -121,17 +121,29 @@ $("margin").onchange = update;
 $("method").onclick=()=>$("about").showModal();
 for(const btn of document.querySelectorAll("[data-close]")) btn.onclick=()=>$(btn.dataset.close).close();
 function addName(parent,value,list,label,removable=false) {
-  const wrap=el("div",undefined,"entry"),input=el("input");input.setAttribute("list",list);input.value=value;input.required=true;input.setAttribute("aria-label",label);
-  wrap.append(input);
+  const wrap=el("div",undefined,"entry"),picker=el("select"),input=el("input");
+  picker.setAttribute("aria-label",label);
+  picker.add(new Option("Choose player",""));
+  for(const option of $(list).options) picker.add(new Option(option.value,option.value));
+  picker.add(new Option("Enter another name…","__custom"));
+  picker.value=value;
+  input.value=value;input.required=true;input.hidden=true;input.setAttribute("aria-label",label+" name");
+  picker.required=true;
+  picker.onchange=()=>{
+    input.hidden=picker.value!=="__custom";
+    input.value=input.hidden?picker.value:"";
+    if(!input.hidden) input.focus();
+  };
+  wrap.append(picker,input);
   if(removable){const b=el("button","×","close");b.type="button";b.setAttribute("aria-label","Remove reserve");b.onclick=()=>wrap.remove();wrap.append(b);}
-  parent.append(wrap);return input;
+  parent.append(wrap);return picker;
 }
 function names(id) {return [...$(id).querySelectorAll("input")].map(n=>n.value.trim());}
 $("edit").onclick=()=>{
   const r=request,own=[...new Set([...model.historical_rosters[r.team],r.starter_resting,...r.teammates,...r.reserves])].sort();
   $("own-names").replaceChildren(...own.map(n=>new Option(n,n)));
-  $("all-names").replaceChildren(...[...new Set(Object.values(model.historical_rosters).flat().concat(r.opponent_five))].sort().map(n=>new Option(n,n)));
-  $("e-rest").value=r.starter_resting;$("e-venue").value=r.venue;$("e-pace").value=r.pace;
+  $("all-names").replaceChildren(...[...new Set([...(model.historical_rosters[anchor.opponent]||[]),...r.opponent_five])].sort().map(n=>new Option(n,n)));
+  $("e-rest").replaceChildren();addName($("e-rest"),r.starter_resting,"own-names","Starter coming out");$("e-venue").value=r.venue;$("e-pace").value=r.pace;
   for(const [id,players,list,label] of [["e-four",r.teammates,"own-names","Teammate"],["e-opps",r.opponent_five,"all-names","Opponent"],["e-bench",r.reserves,"own-names","Reserve"]]){
     $(id).replaceChildren();players.forEach((p,i)=>addName($(id),p,list,label+" "+(i+1),id==="e-bench"));
   }
@@ -139,7 +151,7 @@ $("edit").onclick=()=>{
 };
 $("add").onclick=()=>addName($("e-bench"),"","own-names","Additional reserve",true).focus();
 $("edit-form").onsubmit=e=>{
-  e.preventDefault();const proposed={...request,starter_resting:$("e-rest").value.trim(),venue:$("e-venue").value,pace:Number($("e-pace").value),teammates:names("e-four"),opponent_five:names("e-opps"),reserves:names("e-bench")};
+  e.preventDefault();const proposed={...request,starter_resting:names("e-rest")[0],venue:$("e-venue").value,pace:Number($("e-pace").value),teammates:names("e-four"),opponent_five:names("e-opps"),reserves:names("e-bench")};
   try{compare(model,proposed);request=proposed;modified=true;$("editor").close();draw();}
   catch(err){text("edit-error",err.message);}
 };
